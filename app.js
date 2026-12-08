@@ -281,18 +281,19 @@ function selectLinkedCamera() {
   selectCamera(cameraLinks.find(link => link.dataset.stream === fragment || link.dataset.camera === fragment) || defaultCamera);
 }
 
-cameraLinks.forEach((link) => {
-  link.addEventListener("click", (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const previousStream = activeCamera.dataset.stream;
-    selectCamera(link);
-    if (link.dataset.stream || previousStream) {
-      const url = new URL(window.location.href);
-      url.hash = link.dataset.stream || "";
-      window.history.replaceState(window.history.state, "", url);
-    }
-  });
+function chooseCamera(event, link) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  selectCamera(link);
+  const url = new URL(window.location.href);
+  url.hash = link.dataset.stream || (link === defaultCamera ? "" : link.dataset.camera);
+  window.history.replaceState(window.history.state, "", url);
+}
+
+cameraLinks.forEach(link => link.addEventListener("click", event => chooseCamera(event, link)));
+alternateCamera.addEventListener("click", event => {
+  const bridge = cameraLinks.find(link => link.dataset.stream === "bridge");
+  chooseCamera(event, activeCamera.dataset.stream ? defaultCamera : bridge);
 });
 
 function applyLanguage(lang) {

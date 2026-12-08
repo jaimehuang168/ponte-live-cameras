@@ -30,6 +30,39 @@ async function describeSource(page, key) {
   console.log('CAM_THUMB',key,PNG.sync.write(small,{colorType:2}).toString('base64'));
 }
 
+async function checkPublished(browser) {
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  try {
+    await Promise.all(['customs','intersection','bridgeDeck','brazilAccess'].map(async key=>{
+      const page=await context.newPage();
+      try {
+        await page.goto('https://jaimehuang168.github.io/ponte-live-cameras/',{waitUntil:'domcontentloaded',timeout:25000});
+        await page.locator('[data-camera="'+key+'"]').click({timeout:7000});
+        const view=page.locator('#streamVideo:visible,#cameraPlayer:visible').first();
+        const sample=async()=>{
+          const png=PNG.sync.read(await view.screenshot({timeout:4000}));
+          const points=[];
+          for(let y=2;y<16;y++)for(let x=3;x<29;x++){
+            const k=4*(Math.floor(y*png.height/18)*png.width+Math.floor(x*png.width/32));
+            points.push(Math.round((png.data[k]+png.data[k+1]+png.data[k+2])/3));
+          }
+          return points;
+        };
+        let prev=[],changed=0,range=0;
+        for(let i=0;i<9;i++){
+          await page.waitForTimeout(2000);
+          const s=await sample();range=Math.max(...s)-Math.min(...s);
+          changed=prev.length?s.filter((v,j)=>Math.abs(v-prev[j])>6).length:0;
+          if(range>25 && prev.length && Math.max(...prev)-Math.min(...prev)>25 && changed>=3)break;
+          prev=s;
+        }
+        console.log('PUBLISHED',key,JSON.stringify({range,changed,site:page.url()}));
+      }catch(e){console.log('PUBLISHED',key,e.message.slice(0,220));}
+      finally{await page.close();}
+    }));
+  }finally{await context.close();}
+}
+
 (async () => {
   const server = createServer(async (req, res) => {
     const file = ({'/':'index.html','/app.js':'app.js','/watch-picture.js':'watch-picture.js','/styles.css':'styles.css','/ponte-logo.svg':'ponte-logo.svg'})[req.url.split('?')[0]];
@@ -43,6 +76,7 @@ async function describeSource(page, key) {
   try {
     browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
     const origin = 'http://127.0.0.1:' + server.address().port;
+    const published = checkPublished(browser);
     const context = await browser.newContext();
     await Promise.all(['customs','intersection','bridgeDeck','brazilAccess'].map(async key => {
       const page = await context.newPage();
@@ -101,7 +135,7 @@ async function describeSource(page, key) {
     assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'external');
     await page.locator('#alternateCamera').click();
     assert.equal(new URL(page.url()).hash,'#bridge');
-    assert.equal(await page.locator('[data-camera="bridgeDeck"]').getAttribute('aria-current'),'true');
+    await page.locator('[data-camera="bridgeDeck"][aria-current="true"]').waitFor({timeout:4000});
     await page.locator('[data-camera="customs"]').click();
     await page.waitForTimeout(1500);
     assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'external');
@@ -133,5 +167,6 @@ async function describeSource(page, key) {
     await state('external');
     console.log('PASS mobile viewport, live decoded picture, black frames, frozen video, recovery, pause and resume');
     await mobile.close();
+    await published;
   } finally { if(browser) await browser.close();server.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
