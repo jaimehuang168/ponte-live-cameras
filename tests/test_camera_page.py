@@ -46,6 +46,7 @@ class CameraPageTests(unittest.TestCase):
             "customs": "https://megaeletronicosponte.netlify.app/",
             "intersection": "https://megacruzamento.netlify.app/",
             "bridgeDeck": "https://5b33b873179a2.streamlock.net:1443/camerapontefoz/camerapontefoz.stream/playlist.m3u8",
+            "brazilAccess": "https://5b33b873179a2.streamlock.net:1443/camerafozaduana/camerafozaduana.stream/playlist.m3u8",
         }
         self.assertEqual({key: link["href"] for key, link in views.items()}, expected)
         self.assertEqual([link["href"] for link in views.values() if link.get("aria-current") == "true"],
@@ -53,17 +54,19 @@ class CameraPageTests(unittest.TestCase):
         for key in ("customs", "intersection"):
             self.assertEqual(views[key].get("target"), "_blank")
 
-    def test_bridge_plays_inline_and_customs_still_opens_the_official_source(self):
-        bridge = next(link for link in self.page.links if link.get("data-camera") == "bridgeDeck")
-        self.assertTrue(self.page.players[0].get("name"))
-        self.assertEqual(bridge.get("target"), self.page.players[0]["name"])
-        self.assertTrue(any(
-            {"playsinline", "controls", "autoplay", "muted"}.issubset(video)
-            for video in self.page.videos
-        ))
-        links = {a["href"] for a in self.page.links if a.get("target") == "_blank"}
+    def test_catve_views_share_the_inline_player_and_have_distinct_bookmarks(self):
+        streams = {a["data-camera"]: a for a in self.page.links if "data-stream" in a}
+        self.assertEqual({camera: a["data-stream"] for camera, a in streams.items()},
+                         {"bridgeDeck": "bridge", "brazilAccess": "aduana"})
+        frame_name = self.page.players[0].get("name")
+        self.assertTrue(frame_name)
+        for link in streams.values():
+            self.assertEqual(link.get("target"), frame_name)
+        self.assertEqual(len(self.page.videos), 1)
+        self.assertTrue({"playsinline", "controls", "autoplay", "muted"}.issubset(self.page.videos[0]))
+        links = {a["href"] for a in self.page.links}
         self.assertNotIn("https://catve.com/ponte-da-amizade", links)
-        self.assertIn("https://catve.com/aduana", links)
+        self.assertNotIn("https://catve.com/aduana", links)
 
     def test_camera_links_work_even_if_the_embed_fails(self):
         links = {a.get("href") for a in self.page.links if a.get("target") == "_blank"}
