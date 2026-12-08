@@ -16,7 +16,7 @@
   <title>Ponte da Amizade ao vivo</title>
   <link rel="icon" href="ponte-logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="ponte-logo.svg">
-  <link rel="stylesheet" href="styles.css?v=20261208-2">
+  <link rel="stylesheet" href="styles.css?v=20261208-3">
 </head>
 <body>
   <main class="app">
@@ -44,8 +44,9 @@
         data-camera="intersection" data-player-title="intersectionTitle">
         <strong data-i18n="intersectionLink">Cruzamento no centro de CDE</strong><small>Mega Eletrônicos</small>
       </a>
-      <a href="https://catve.com/ponte-da-amizade" target="_blank" rel="noopener noreferrer">
-        <strong data-i18n="bridgeDeck">Pista da Ponte da Amizade</strong><small data-i18n="catveSite">Site da CATVE</small><span class="arrow" aria-hidden="true">↗</span>
+      <a href="https://5b33b873179a2.streamlock.net:1443/camerapontefoz/camerapontefoz.stream/playlist.m3u8"
+        target="camera-view" data-camera="bridgeDeck" data-player-title="bridgeDeck">
+        <strong data-i18n="bridgeDeck">Pista da Ponte da Amizade</strong><small>CATVE</small>
       </a>
       <a href="https://catve.com/aduana" target="_blank" rel="noopener noreferrer">
         <strong data-i18n="brazilAccess">Acesso à aduana de Foz</strong><small data-i18n="catveSite">Site da CATVE</small><span class="arrow" aria-hidden="true">↗</span>
@@ -55,12 +56,17 @@
     <section class="camera-card" aria-labelledby="cameraTitle">
       <div class="camera-heading">
         <h2 id="cameraTitle" aria-live="polite">Alfândega de Ciudad del Este</h2>
-        <span class="source">Mega Eletrônicos</span>
+        <span class="source" id="cameraSource">Mega Eletrônicos</span>
       </div>
-      <iframe id="cameraPlayer" class="player" src="https://megaeletronicosponte.netlify.app/"
+      <iframe id="cameraPlayer" class="player" name="camera-view" src="https://megaeletronicosponte.netlify.app/"
         title="Vista da alfândega de Ciudad del Este" allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <video id="bridgeVideo" class="player" aria-labelledby="cameraTitle" controls autoplay muted playsinline hidden></video>
+      <div id="streamProblem" class="stream-problem" role="status" hidden>
+        <span data-i18n="streamError">Não foi possível reproduzir a câmera da ponte.</span>
+        <button id="retryStream" type="button" data-i18n="retry">Tentar novamente</button>
+      </div>
       <a id="openPlayer" class="source-link" href="https://megaeletronicosponte.netlify.app/" target="_blank" rel="noopener noreferrer">
-        <span data-i18n="openPlayer">Abrir esta câmera em nova aba</span><span aria-hidden="true">↗</span>
+        <span id="openPlayerLabel">Abrir esta câmera em nova aba</span><span aria-hidden="true">↗</span>
       </a>
     </section>
 
@@ -80,6 +86,6 @@
       <p class="provider-note" data-i18n="providerNote">Se o Portal da Cidade mostrar “VOLTAMOS EM INSTANTES”, a transmissão está interrompida. A CATVE também mostra a pista da ponte.</p>
     </section>
   </main>
-  <script src="app.js?v=20261208-2" defer></script>
+  <script src="app.js?v=20261208-3" defer></script>
 </body>
 </html>

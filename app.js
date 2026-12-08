@@ -19,6 +19,9 @@ const translations = {
     intersection: "Ruta Internacional · Ciudad del Este",
     intersectionTitle: "Trânsito no cruzamento da Ruta Internacional, no centro de Ciudad del Este",
     openPlayer: "Abrir esta câmera em nova aba",
+    directStream: "Link direto da transmissão (M3U8)",
+    streamError: "Não foi possível reproduzir a câmera da ponte.",
+    retry: "Tentar novamente",
     other: "Outras câmeras",
     bridge: "Vista giratória da ponte",
     brasil: "Sentido Brasil · Portal da Cidade",
@@ -43,6 +46,9 @@ const translations = {
     intersection: "Ruta Internacional · Ciudad del Este",
     intersectionTitle: "Tránsito en el cruce de la Ruta Internacional, en el centro de Ciudad del Este",
     openPlayer: "Abrir esta cámara en otra pestaña",
+    directStream: "Enlace directo a la transmisión (M3U8)",
+    streamError: "No se pudo reproducir la cámara del puente.",
+    retry: "Volver a intentar",
     other: "Otras cámaras",
     bridge: "Cámara giratoria del puente",
     brasil: "Hacia Brasil · Portal da Cidade",
@@ -67,6 +73,9 @@ const translations = {
     intersection: "東方市區 · Ruta Internacional 路口",
     intersectionTitle: "東方市中心 Ruta Internacional 路口車流",
     openPlayer: "在新分頁開啟這支鏡頭",
+    directStream: "原始串流連結（M3U8）",
+    streamError: "目前無法播放橋面影像。",
+    retry: "重新播放",
     other: "其他鏡頭",
     bridge: "橋面旋轉鏡頭",
     brasil: "往巴西 · Portal da Cidade",
@@ -81,28 +90,116 @@ const languageButtons = document.querySelectorAll(".language-button");
 const cameraLinks = document.querySelectorAll("[data-camera]");
 const cameraTitle = document.querySelector("#cameraTitle");
 const cameraPlayer = document.querySelector("#cameraPlayer");
+const cameraSource = document.querySelector("#cameraSource");
 const openPlayer = document.querySelector("#openPlayer");
-let activeCamera = document.querySelector('[data-camera][aria-current="true"]');
+const openPlayerLabel = document.querySelector("#openPlayerLabel");
+const defaultCamera = document.querySelector('[data-camera][aria-current="true"]');
+const bridgeCamera = document.querySelector('[data-camera="bridgeDeck"]');
+const bridgeVideo = document.querySelector("#bridgeVideo");
+const streamProblem = document.querySelector("#streamProblem");
+let activeCamera = defaultCamera;
 let currentLanguage = "pt";
+let bridgeHls = null;
+let bridgeAttempt = 0;
 
 function updateCameraLabels() {
   const copy = translations[currentLanguage];
   cameraTitle.textContent = copy[activeCamera.dataset.camera];
   cameraPlayer.title = copy[activeCamera.dataset.playerTitle];
+  cameraSource.textContent = activeCamera.querySelector("small").textContent;
+  openPlayerLabel.textContent = activeCamera === bridgeCamera ? copy.directStream : copy.openPlayer;
+}
+
+function stopBridge() {
+  bridgeAttempt += 1;
+  if (bridgeHls) {
+    const hls = bridgeHls;
+    bridgeHls = null;
+    hls.destroy();
+  }
+  if (bridgeVideo.hasAttribute("src")) {
+    bridgeVideo.pause();
+    bridgeVideo.removeAttribute("src");
+    bridgeVideo.load();
+  }
+  streamProblem.hidden = true;
+}
+
+async function playBridge() {
+  stopBridge();
+  const attempt = bridgeAttempt;
+  const nativeHls = bridgeVideo.canPlayType("application/vnd.apple.mpegurl");
+  if (nativeHls && ("ManagedMediaSource" in window || !("MediaSource" in window))) {
+    bridgeVideo.src = bridgeCamera.href;
+    return;
+  }
+
+  let Hls;
+  try {
+    ({ default: Hls } = await import("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.mjs"));
+  } catch {
+    // The browser can still use native HLS if the library is unavailable.
+  }
+  if (attempt !== bridgeAttempt) return;
+
+  if (Hls?.isSupported()) {
+    const hls = new Hls();
+    bridgeHls = hls;
+    hls.on(Hls.Events.ERROR, (_, error) => {
+      if (error.fatal && bridgeHls === hls) {
+        stopBridge();
+        streamProblem.hidden = false;
+      }
+    });
+    hls.loadSource(bridgeCamera.href);
+    hls.attachMedia(bridgeVideo);
+  } else if (nativeHls) {
+    bridgeVideo.src = bridgeCamera.href;
+  } else {
+    streamProblem.hidden = false;
+  }
+}
+
+bridgeVideo.addEventListener("error", () => {
+  if (activeCamera === bridgeCamera && !bridgeHls && bridgeVideo.error) streamProblem.hidden = false;
+});
+bridgeVideo.addEventListener("playing", () => { streamProblem.hidden = true; });
+document.querySelector("#retryStream").addEventListener("click", playBridge);
+
+function selectCamera(link) {
+  if (activeCamera === link) return;
+  if (activeCamera === bridgeCamera) stopBridge();
+  activeCamera.removeAttribute("aria-current");
+  activeCamera = link;
+  activeCamera.setAttribute("aria-current", "true");
+  updateCameraLabels();
+  openPlayer.href = link.href;
+
+  const showBridge = link === bridgeCamera;
+  bridgeVideo.hidden = !showBridge;
+  cameraPlayer.hidden = showBridge;
+  if (showBridge) {
+    cameraPlayer.removeAttribute("src");
+    playBridge();
+  } else {
+    cameraPlayer.src = link.href;
+  }
+}
+
+function selectLinkedCamera() {
+  selectCamera(window.location.hash === "#bridge" ? bridgeCamera : defaultCamera);
 }
 
 cameraLinks.forEach((link) => {
   link.addEventListener("click", (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (activeCamera === link) return;
-
-    activeCamera.removeAttribute("aria-current");
-    activeCamera = link;
-    activeCamera.setAttribute("aria-current", "true");
-    updateCameraLabels();
-    openPlayer.href = link.href;
-    cameraPlayer.src = link.href;
+    selectCamera(link);
+    if (link === bridgeCamera || window.location.hash === "#bridge") {
+      const url = new URL(window.location.href);
+      url.hash = link === bridgeCamera ? "bridge" : "";
+      window.history.replaceState(window.history.state, "", url);
+    }
   });
 });
 
@@ -165,3 +262,5 @@ try {
   // Browsers may disable local storage.
 }
 applyLanguage(savedLanguage);
+window.addEventListener("hashchange", selectLinkedCamera);
+selectLinkedCamera();

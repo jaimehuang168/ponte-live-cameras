@@ -87,6 +87,23 @@ a { color: var(--gold); }
   border: 0;
   background: #000;
 }
+.player[hidden] { display: none; }
+
+.stream-problem:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px 0;
+}
+.stream-problem button {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--gold);
+  background: transparent;
+}
 
 .source-link {
   width: fit-content;
