@@ -5,7 +5,6 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
-const wanted = ['customs','intersection','bridgeDeck','brazilAccess'];
 async function describeSource(page, key) {
   const frames=[];
   for(const f of page.frames()){
@@ -33,7 +32,7 @@ async function describeSource(page, key) {
 
 (async () => {
   const server = createServer(async (req, res) => {
-    const file = ({'/':'index.html','/app.js':'app.js','/styles.css':'styles.css','/ponte-logo.svg':'ponte-logo.svg'})[req.url.split('?')[0]];
+    const file = ({'/':'index.html','/app.js':'app.js','/watch-picture.js':'watch-picture.js','/styles.css':'styles.css','/ponte-logo.svg':'ponte-logo.svg'})[req.url.split('?')[0]];
     if (!file) { res.writeHead(404).end(); return; }
     const type = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)];
     res.setHeader('Content-Type', type);
@@ -87,11 +86,52 @@ async function describeSource(page, key) {
     await page.goto(origin, {waitUntil:'domcontentloaded'});
     await page.locator('[data-lang="zh-Hant"]').click();
     await page.locator('[data-camera="bridgeDeck"]').click();
-    await page.waitForTimeout(21000);
+    await page.waitForFunction(() => ['noFrames','streamError'].includes(document.querySelector('#streamProblem').dataset.state), undefined, {timeout:30000});
     const outcome=await page.locator('#streamProblem').innerText();
     const visible=await page.locator('#streamProblem').isVisible();
     console.log('NO FRAMES', {visible,outcome});
-    assert.ok(visible && /影格|畫面|影像/.test(outcome),'A silent HLS source must show a visible no-picture message');
+    assert.ok(visible && /尚未收到/.test(outcome),'A silent HLS source must show a visible no-picture message');
+    await page.locator('#retryStream').click();
+    assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'waiting');
+    await page.locator('[data-camera="intersection"]').click();
+    assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'external');
+    const refreshed=page.waitForRequest(r=>r.url()==='https://megacruzamento.netlify.app/');
+    await page.locator('#retryStream').click();
+    await refreshed;
+    assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'external');
+    await page.locator('#alternateCamera').click();
+    assert.equal(new URL(page.url()).hash,'#bridge');
+    assert.equal(await page.locator('[data-camera="bridgeDeck"]').getAttribute('aria-current'),'true');
+    await page.locator('[data-camera="customs"]').click();
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#streamProblem').getAttribute('data-state'),'external');
+    console.log('PASS silent stream, retry, source switching and neutral external-player status');
     await empty.close();
+    const mobile=await browser.newContext({viewport:{width:390,height:844}});
+    await mobile.route(/https:\/\/cdn\.jsdelivr\.net\/npm\/hls\.js@[^/]+\/dist\/hls\.light[^/]*\.mjs/,r=>r.fulfill({contentType:'text/javascript',body:"export default class TestHls {\n  static Events = {MANIFEST_PARSED:'ready',ERROR:'error'};\n  static isSupported(){return true}\n  loadSource(){}\n  once(_,fn){this.ready=fn;}\n  on(){}\n  attachMedia(video){\n    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;\n    const brush=canvas.getContext('2d');\n    const stream=canvas.captureStream(0);\n    this.video=video;this.stream=stream;video.srcObject=stream;\n    let i=0;\n    const draw=()=>{\n      if(window.feedMode==='freeze')return;\n      brush.fillStyle=window.feedMode==='black'?'black':(++i%2?'#298859':'#f2ab53');\n      brush.fillRect(0,0,160,90);stream.getVideoTracks()[0].requestFrame();\n    };\n    draw();this.timer=setInterval(draw,80);this.ready();\n  }\n  destroy(){clearInterval(this.timer);this.stream?.getTracks().forEach(t=>t.stop());if(this.video)this.video.srcObject=null}\n}"}));
+    await mobile.route(/https:\/\/(megaeletronicosponte|megacruzamento)\.netlify\.app\//,r=>r.fulfill({contentType:'text/html',body:'<canvas></canvas>'}));
+    const screen=await mobile.newPage();
+    await screen.goto(origin+'/#aduana',{waitUntil:'domcontentloaded'});
+    const state=(name,timeout=16000)=>screen.waitForFunction(n=>document.querySelector('#streamProblem').dataset.state===n,name,{timeout});
+    await state('playing');
+    await screen.evaluate(()=>{window.feedMode='black'});
+    await state('black');
+    await screen.evaluate(()=>{window.feedMode='color'});
+    await state('playing');
+    await screen.evaluate(()=>{window.feedMode='freeze'});
+    await state('stalled');
+    await screen.evaluate(()=>{window.feedMode='color'});
+    await state('playing');
+    await screen.locator('[data-lang="es"]').click();
+    assert.equal(await screen.locator('#playbackStatus').innerText(),'Imágenes en reproducción.');
+    await screen.locator('video').evaluate(v=>v.pause());
+    await state('tapPlay');
+    await screen.locator('#retryStream').click();
+    await state('playing');
+    assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await screen.locator('[data-camera="customs"]').click();
+    await state('external');
+    console.log('PASS mobile viewport, live decoded picture, black frames, frozen video, recovery, pause and resume');
+    await mobile.close();
   } finally { if(browser) await browser.close();server.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

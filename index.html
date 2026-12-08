@@ -16,7 +16,7 @@
   <title>Ponte da Amizade ao vivo</title>
   <link rel="icon" href="ponte-logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="ponte-logo.svg">
-  <link rel="stylesheet" href="styles.css?v=20261208-3">
+  <link rel="stylesheet" href="styles.css?v=20261208-picture1">
 </head>
 <body>
   <main class="app">
@@ -62,9 +62,10 @@
       <iframe id="cameraPlayer" class="player" name="camera-view" src="https://megaeletronicosponte.netlify.app/"
         title="Vista da alfândega de Ciudad del Este" allow="autoplay; fullscreen" allowfullscreen></iframe>
       <video id="streamVideo" class="player" aria-labelledby="cameraTitle" controls autoplay muted playsinline hidden></video>
-      <div id="streamProblem" class="stream-problem" role="status" hidden>
-        <span data-i18n="streamError">Não foi possível reproduzir esta câmera.</span>
-        <button id="retryStream" type="button" data-i18n="retry">Tentar novamente</button>
+      <div id="streamProblem" class="stream-problem" data-state="external">
+        <span id="playbackStatus" role="status">Player externo. Se a tela ficar preta, recarregue a câmera ou escolha outra.</span>
+        <button id="retryStream" type="button" hidden>Tentar novamente</button>
+        <a id="alternateCamera" href="#bridge" hidden>Ver a pista da ponte (CATVE)</a>
       </div>
       <a id="openPlayer" class="source-link" href="https://megaeletronicosponte.netlify.app/" target="_blank" rel="noopener noreferrer">
         <span id="openPlayerLabel">Abrir esta câmera em nova aba</span><span aria-hidden="true">↗</span>
@@ -87,6 +88,7 @@
       <p class="provider-note" data-i18n="providerNote">Se o Portal da Cidade mostrar “VOLTAMOS EM INSTANTES”, a transmissão está interrompida. A CATVE também mostra a pista da ponte.</p>
     </section>
   </main>
-  <script src="app.js?v=20261208-4" defer></script>
+  <script src="watch-picture.js?v=20261208-picture1" defer></script>
+  <script src="app.js?v=20261208-picture1" defer></script>
 </body>
 </html>

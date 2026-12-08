@@ -13,5 +13,6 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests
+      - run: node --test tests/test-picture.cjs
       - run: npm install --no-save --package-lock=false playwright-core@1.56.1 pngjs@7.0.0
       - run: node tests/check-playback.cjs
