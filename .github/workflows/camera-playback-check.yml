@@ -1,0 +1,17 @@
+name: Check camera playback
+on:
+  push:
+    branches: [fix/camera-picture-status]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests
+      - run: npm install --no-save --package-lock=false playwright-core@1.56.1
+      - run: node tests/check-playback.cjs
