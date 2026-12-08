@@ -37,6 +37,23 @@ class CameraPageTests(unittest.TestCase):
     def test_unverified_source_is_not_advertised_as_playing(self):
         self.assertNotIn("ao vivo", self.page.labels)
 
+    def test_camera_picker_has_two_distinct_playable_views_and_direct_links(self):
+        views = {a["data-camera"]: a for a in self.page.links if "data-camera" in a}
+        expected = {
+            "customs": "https://megaeletronicosponte.netlify.app/",
+            "intersection": "https://megacruzamento.netlify.app/",
+        }
+        self.assertEqual({key: link["href"] for key, link in views.items()}, expected)
+        self.assertEqual([link["href"] for link in views.values() if link.get("aria-current") == "true"],
+                         [self.page.players[0]["src"]])
+        for link in views.values():
+            self.assertEqual(link.get("target"), "_blank")
+
+    def test_bridge_deck_and_brazilian_customs_have_an_independent_provider(self):
+        links = {a["href"] for a in self.page.links if a.get("target") == "_blank"}
+        self.assertIn("https://catve.com/ponte-da-amizade", links)
+        self.assertIn("https://catve.com/aduana", links)
+
     def test_camera_links_work_even_if_the_embed_fails(self):
         links = {a.get("href") for a in self.page.links if a.get("target") == "_blank"}
         self.assertIn("https://megaeletronicosponte.netlify.app/", links)

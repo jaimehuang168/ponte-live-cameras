@@ -118,10 +118,20 @@ a { color: var(--gold); }
 }
 
 .camera-links a:hover { border-color: var(--gold); }
+.camera-picker {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 12px;
+}
+.camera-picker a[aria-current="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 -3px var(--gold);
+  background: #28312c;
+}
 .camera-links small { grid-column: 1; }
 .arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--gold); }
 .provider-note { font-size: 0.9rem; }
 
 @media (max-width: 620px) {
   .camera-links { grid-template-columns: 1fr; }
+  .camera-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
