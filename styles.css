@@ -96,6 +96,8 @@ a { color: var(--gold); }
   gap: 8px 14px;
   padding: 12px 16px 0;
 }
+#playbackStatus { flex-basis: 100%; font-size: 0.95rem; }
+.stream-problem a:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; }
 .stream-problem button {
   min-height: 44px;
   padding: 4px 12px;

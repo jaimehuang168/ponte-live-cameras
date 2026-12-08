@@ -19,6 +19,18 @@ const translations = {
     intersectionTitle: "Trânsito no cruzamento da Ruta Internacional, no centro de Ciudad del Este",
     openPlayer: "Abrir esta câmera em nova aba",
     directStream: "Link direto da transmissão (M3U8)",
+    external: "Player externo. Se a tela ficar preta, recarregue a câmera ou escolha outra.",
+    waiting: "Aguardando imagens…",
+    playing: "Imagens em reprodução.",
+    framesOnly: "O player exibe novos quadros. Confira a imagem na tela.",
+    unverified: "O navegador não consegue confirmar a atualização da imagem.",
+    noFrames: "Ainda não há imagens em movimento. Tente novamente ou escolha outra câmera.",
+    stalled: "A imagem parou de atualizar.",
+    black: "O player recebe quadros, mas a imagem permanece escura.",
+    tapPlay: "A reprodução está pausada. Toque para iniciar.",
+    resume: "Reproduzir",
+    alternativeBridge: "Ver a pista da ponte (CATVE)",
+    alternativeCustoms: "Ver a alfândega paraguaia (Mega)",
     streamError: "Não foi possível reproduzir esta câmera.",
     retry: "Tentar novamente",
     other: "Outras câmeras",
@@ -45,6 +57,18 @@ const translations = {
     intersectionTitle: "Tránsito en el cruce de la Ruta Internacional, en el centro de Ciudad del Este",
     openPlayer: "Abrir esta cámara en otra pestaña",
     directStream: "Enlace directo a la transmisión (M3U8)",
+    external: "Reproductor externo. Si la pantalla queda negra, vuelve a cargar la cámara o elige otra.",
+    waiting: "Esperando imágenes…",
+    playing: "Imágenes en reproducción.",
+    framesOnly: "El reproductor muestra nuevos fotogramas. Comprueba la imagen en pantalla.",
+    unverified: "El navegador no puede confirmar si la imagen se actualiza.",
+    noFrames: "Todavía no hay imágenes en movimiento. Reintenta o elige otra cámara.",
+    stalled: "La imagen dejó de actualizarse.",
+    black: "Llegan fotogramas, pero la imagen sigue oscura.",
+    tapPlay: "La reproducción está en pausa. Pulsa para iniciar.",
+    resume: "Reproducir",
+    alternativeBridge: "Ver la calzada del puente (CATVE)",
+    alternativeCustoms: "Ver la aduana paraguaya (Mega)",
     streamError: "No se pudo reproducir esta cámara.",
     retry: "Volver a intentar",
     other: "Otras cámaras",
@@ -71,6 +95,18 @@ const translations = {
     intersectionTitle: "東方市中心 Ruta Internacional 路口車流",
     openPlayer: "在新分頁開啟這支鏡頭",
     directStream: "原始串流連結（M3U8）",
+    external: "影像由外部播放器提供，App 無法確認畫面。若出現黑畫面，可重新載入或切換鏡頭。",
+    waiting: "正在等待畫面…",
+    playing: "畫面持續更新中。",
+    framesOnly: "影格持續更新，請以播放器內的畫面確認現場狀況。",
+    unverified: "這個瀏覽器無法確認影像是否持續更新。",
+    noFrames: "尚未收到可連續顯示的影格。可重新播放或切換鏡頭。",
+    stalled: "畫面已停止更新，可重新播放或切換鏡頭。",
+    black: "收到的影格持續接近全黑，可重新播放或切換鏡頭。",
+    tapPlay: "影片目前暫停，請點選播放。",
+    resume: "播放",
+    alternativeBridge: "改看友誼橋橋面（CATVE）",
+    alternativeCustoms: "改看巴拉圭側海關（Mega）",
     streamError: "目前無法播放這支鏡頭的影像。",
     retry: "重新播放",
     other: "其他鏡頭",
@@ -91,8 +127,13 @@ const cameraSource = document.querySelector("#cameraSource");
 const openPlayer = document.querySelector("#openPlayer");
 const openPlayerLabel = document.querySelector("#openPlayerLabel");
 const defaultCamera = document.querySelector('[data-camera][aria-current="true"]');
-const streamVideo = document.querySelector("#streamVideo");
+let streamVideo = document.querySelector("#streamVideo");
 const streamProblem = document.querySelector("#streamProblem");
+const playbackStatus = document.querySelector("#playbackStatus");
+const retryStream = document.querySelector("#retryStream");
+const alternateCamera = document.querySelector("#alternateCamera");
+let playbackState = "external";
+let stopWatching = null;
 let activeCamera = defaultCamera;
 let currentLanguage = "pt";
 let activeHls = null;
@@ -106,8 +147,31 @@ function updateCameraLabels() {
   openPlayerLabel.textContent = activeCamera.dataset.stream ? copy.directStream : copy.openPlayer;
 }
 
+function renderPlayback() {
+  const copy = translations[currentLanguage];
+  const direct = Boolean(activeCamera.dataset.stream);
+  streamProblem.dataset.state = playbackState;
+  playbackStatus.textContent = copy[playbackState];
+  retryStream.textContent = playbackState === "tapPlay" ? copy.resume : copy.retry;
+  alternateCamera.href = direct ? "#customs" : "#bridge";
+  alternateCamera.textContent = direct ? copy.alternativeCustoms : copy.alternativeBridge;
+  const needsAction = playbackState !== "playing" && playbackState !== "waiting";
+  retryStream.hidden = !needsAction;
+  alternateCamera.hidden = !needsAction;
+}
+
+function setPlayback(state) {
+  if (playbackState === state) return;
+  playbackState = state;
+  renderPlayback();
+}
+
 function stopStream() {
   streamAttempt += 1;
+  if (stopWatching) {
+    stopWatching();
+    stopWatching = null;
+  }
   if (activeHls) {
     const hls = activeHls;
     activeHls = null;
@@ -118,50 +182,77 @@ function stopStream() {
     streamVideo.removeAttribute("src");
     streamVideo.load();
   }
-  streamProblem.hidden = true;
+}
+
+function failStream() {
+  stopStream();
+  setPlayback("streamError");
+}
+
+function requestPlay(video) {
+  const attempt = streamAttempt;
+  video.play().catch((error) => {
+    if (attempt === streamAttempt && video === streamVideo && error.name === "NotAllowedError") {
+      setPlayback("tapPlay");
+    }
+  });
 }
 
 async function playStream(source) {
   stopStream();
   const attempt = streamAttempt;
-  const nativeHls = streamVideo.canPlayType("application/vnd.apple.mpegurl");
+  // Late events from the previous camera must not update this camera's status.
+  const video = streamVideo.cloneNode(false);
+  streamVideo.replaceWith(video);
+  streamVideo = video;
+  setPlayback("waiting");
+  stopWatching = watchPicture(video, setPlayback);
+  video.addEventListener("error", () => {
+    if (attempt === streamAttempt && video.error && !activeHls) failStream();
+  });
+  const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
+  function useNative() {
+    video.src = source;
+    requestPlay(video);
+  }
   if (nativeHls && ("ManagedMediaSource" in window || !("MediaSource" in window))) {
-    streamVideo.src = source;
+    useNative();
     return;
   }
 
   let Hls;
   try {
-    ({ default: Hls } = await import("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.mjs"));
+    ({ default: Hls } = await import("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.light.min.mjs"));
   } catch {
-    // The browser can still use native HLS if the library is unavailable.
+    // Native HLS can still work without the JavaScript player.
   }
   if (attempt !== streamAttempt) return;
-
   if (Hls?.isSupported()) {
     const hls = new Hls();
     activeHls = hls;
+    hls.once(Hls.Events.MANIFEST_PARSED, () => {
+      if (activeHls === hls) requestPlay(video);
+    });
     hls.on(Hls.Events.ERROR, (_, error) => {
-      if (error.fatal && activeHls === hls) {
-        stopStream();
-        streamProblem.hidden = false;
-      }
+      if (error.fatal && activeHls === hls) failStream();
     });
     hls.loadSource(source);
-    hls.attachMedia(streamVideo);
+    hls.attachMedia(video);
   } else if (nativeHls) {
-    streamVideo.src = source;
+    useNative();
   } else {
-    streamProblem.hidden = false;
+    failStream();
   }
 }
 
-streamVideo.addEventListener("error", () => {
-  if (activeCamera.dataset.stream && !activeHls && streamVideo.error) streamProblem.hidden = false;
-});
-streamVideo.addEventListener("playing", () => { streamProblem.hidden = true; });
-document.querySelector("#retryStream").addEventListener("click", () => {
-  if (activeCamera.dataset.stream) playStream(activeCamera.href);
+retryStream.addEventListener("click", () => {
+  if (!activeCamera.dataset.stream) {
+    cameraPlayer.src = activeCamera.href;
+  } else if (playbackState === "tapPlay") {
+    requestPlay(streamVideo);
+  } else {
+    playStream(activeCamera.href);
+  }
 });
 
 function selectCamera(link) {
@@ -180,27 +271,29 @@ function selectCamera(link) {
     playStream(link.href);
   } else {
     stopStream();
+    setPlayback("external");
     cameraPlayer.src = link.href;
   }
 }
 
 function selectLinkedCamera() {
   const fragment = window.location.hash.slice(1);
-  selectCamera(cameraLinks.find(link => link.dataset.stream === fragment) || defaultCamera);
+  selectCamera(cameraLinks.find(link => link.dataset.stream === fragment || link.dataset.camera === fragment) || defaultCamera);
 }
 
-cameraLinks.forEach((link) => {
-  link.addEventListener("click", (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const previousStream = activeCamera.dataset.stream;
-    selectCamera(link);
-    if (link.dataset.stream || previousStream) {
-      const url = new URL(window.location.href);
-      url.hash = link.dataset.stream || "";
-      window.history.replaceState(window.history.state, "", url);
-    }
-  });
+function chooseCamera(event, link) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  selectCamera(link);
+  const url = new URL(window.location.href);
+  url.hash = link.dataset.stream || (link === defaultCamera ? "" : link.dataset.camera);
+  window.history.replaceState(window.history.state, "", url);
+}
+
+cameraLinks.forEach(link => link.addEventListener("click", event => chooseCamera(event, link)));
+alternateCamera.addEventListener("click", event => {
+  const bridge = cameraLinks.find(link => link.dataset.stream === "bridge");
+  chooseCamera(event, activeCamera.dataset.stream ? defaultCamera : bridge);
 });
 
 function applyLanguage(lang) {
@@ -216,6 +309,7 @@ function applyLanguage(lang) {
     element.setAttribute("aria-label", copy[element.dataset.i18nAria]);
   });
   updateCameraLabels();
+  renderPlayback();
 
   closeWindow.setAttribute("aria-label", copy.closeWindow);
   closeWindow.title = copy.closeWindow;
