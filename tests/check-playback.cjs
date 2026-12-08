@@ -1,8 +1,35 @@
 const { chromium } = require('playwright-core');
 const { createServer } = require('node:http');
+const {PNG} = require('pngjs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+
+const wanted = ['customs','intersection','bridgeDeck','brazilAccess'];
+async function describeSource(page, key) {
+  const frames=[];
+  for(const f of page.frames()){
+    try{
+      const snapshot=await f.evaluate(()=>({
+        url:location.origin+location.pathname, text:document.body.innerText.slice(0,300),
+        media:[...document.querySelectorAll('video,img,canvas,iframe,object')].slice(0,14).map(e=>{
+          const rect=e.getBoundingClientRect(), src=e.currentSrc||e.src||'';
+          return {tag:e.localName,url:src.startsWith('data:')?src.slice(0,30):src.split('?')[0],width:Math.round(rect.width),height:Math.round(rect.height),natural:e.naturalWidth,complete:e.complete};
+        })
+      }));
+      frames.push(snapshot);
+    }catch{}
+  }
+  console.log('DOM',key,JSON.stringify(frames));
+  const element=page.locator('#cameraPlayer:visible,#streamVideo:visible').first();
+  const img=PNG.sync.read(await element.screenshot({timeout:5000}));
+  const small=new PNG({width:160,height:90});
+  for(let y=0;y<90;y++)for(let x=0;x<160;x++){
+    const src=4*(Math.min(img.height-1,Math.floor(y*img.height/90))*img.width+Math.min(img.width-1,Math.floor(x*img.width/160)));
+    img.data.copy(small.data,(y*160+x)*4,src,src+4);
+  }
+  console.log('CAM_THUMB',key,PNG.sync.write(small,{colorType:2}).toString('base64'));
+}
 
 (async () => {
   const server = createServer(async (req, res) => {
@@ -46,6 +73,7 @@ const assert = require('node:assert/strict');
           readings.push(rows);
         }
         console.log('SOURCE', key,JSON.stringify({readings,network:[...network]}));
+        await describeSource(page,key);
       } catch (e) {console.log('SOURCE',key,String(e));}
       finally{await page.close();}
     }));
