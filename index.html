@@ -6,9 +6,9 @@
   <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="pragma" content="no-cache">
   <meta http-equiv="expires" content="0">
-  <meta name="description" content="Câmeras ao vivo da Ponte da Amizade: CDE para Foz e Foz para CDE.">
+  <meta name="description" content="Veja a alfândega de Ciudad del Este e escolha outros ângulos da Ponte da Amizade.">
   <meta property="og:title" content="Ponte da Amizade ao vivo">
-  <meta property="og:description" content="Câmeras ao vivo da Ponte da Amizade: CDE para Foz e Foz para CDE.">
+  <meta property="og:description" content="Câmeras da alfândega de Ciudad del Este e da Ponte da Amizade.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://jaimehuang168.github.io/ponte-live-cameras/ponte-logo.svg">
   <meta name="twitter:card" content="summary">
@@ -16,55 +16,53 @@
   <title>Ponte da Amizade ao vivo</title>
   <link rel="icon" href="ponte-logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="ponte-logo.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261208">
 </head>
 <body>
   <main class="app">
     <header class="topbar">
-      <div class="topbar-actions">
-        <span class="live-pill"><i aria-hidden="true"></i> <span data-i18n="live">Ao vivo</span></span>
-        <div class="header-controls">
-          <div class="language-switcher" role="group" aria-label="Idioma">
-            <button class="language-button is-active" type="button" data-lang="pt" aria-pressed="true">PT</button>
-            <button class="language-button" type="button" data-lang="es" aria-pressed="false">ES</button>
-            <button class="language-button" type="button" data-lang="zh-Hant" aria-pressed="false">繁中</button>
-          </div>
-          <button class="close-button" id="closeWindow" type="button" aria-label="Fechar janela" title="Fechar janela">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-      </div>
       <h1 data-i18n="title">Ponte da Amizade</h1>
-      <p data-i18n="intro">Escolha o sentido. O player abre separado, e esta tela fica aqui para trocar de câmera.</p>
-      <p class="close-hint" id="closeHint" role="status" aria-live="polite" hidden>
-        <span data-i18n="closeHint">O navegador bloqueou o fechamento automático. Saindo desta tela...</span>
-      </p>
+      <div class="header-controls">
+        <div class="language-switcher" role="group" aria-label="Idioma" data-i18n-aria="language">
+          <button class="language-button is-active" type="button" data-lang="pt" aria-pressed="true">PT</button>
+          <button class="language-button" type="button" data-lang="es" aria-pressed="false">ES</button>
+          <button class="language-button" type="button" data-lang="zh-Hant" aria-pressed="false">繁中</button>
+        </div>
+        <button class="close-button" id="closeWindow" type="button" aria-label="Fechar janela" title="Fechar janela">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <p class="close-hint" id="closeHint" role="status" hidden data-i18n="closeHint">O navegador bloqueou o fechamento automático. Saindo desta tela...</p>
     </header>
 
-    <section class="control-card" aria-label="Selecionar câmera" data-i18n-aria="cameraSection">
-      <div class="switcher" role="tablist" aria-label="Sentido da câmera" data-i18n-aria="cameraDirection">
-        <button class="switch-button is-active" type="button" role="tab" aria-selected="true" data-camera="brasil">
-          CDE → Foz
-        </button>
-        <button class="switch-button" type="button" role="tab" aria-selected="false" data-camera="paraguai">
-          Foz → CDE
-        </button>
+    <section class="camera-card" aria-labelledby="customsTitle">
+      <div class="camera-heading">
+        <h2 id="customsTitle" data-i18n="customs">Alfândega de Ciudad del Este</h2>
+        <span class="source">Mega Eletrônicos</span>
       </div>
-
-      <div class="direction-panel">
-        <span class="route-code" id="routeCode">CDE → Foz</span>
-        <strong id="routeName">Sentido Brasil</strong>
-        <p id="routeHelp">Ciudad del Este para Foz do Iguaçu.</p>
-      </div>
-
-      <a class="open-button" id="openCamera" href="https://playerv.logicahost.com.br/video-ip-camera/portovelhomamore//true/true/V2tjeGMyRXhjRmhQU0dSUFVYcFdlbGxxU210alJtdDVVbTA1YVUwd05IZFVSekZQWkcxS1ZFNVhiR3BhZWpBNStS/16:9/V1ZWb1UwMUhUa2xVVkZwTlpWUm5PUT09K1I=/fozpontedaamizadesentidobrasil.stream/?autoplay=1&muted=1" target="_blank" rel="noopener noreferrer" data-i18n="openCamera">
-        Abrir câmera em nova aba
+      <iframe class="player" src="https://megaeletronicosponte.netlify.app/" title="Vista da alfândega de Ciudad del Este"
+        data-i18n-title="playerTitle" allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <a class="source-link" href="https://megaeletronicosponte.netlify.app/" target="_blank" rel="noopener noreferrer">
+        <span data-i18n="openPlayer">Abrir esta câmera em nova aba</span><span aria-hidden="true">↗</span>
       </a>
+    </section>
 
-      <p class="provider-note" data-i18n="providerNote">Para trocar de sentido, volte para esta tela e use o switch acima. O player externo não permite botões personalizados dentro dele.</p>
+    <section class="other-cameras" aria-labelledby="otherTitle">
+      <h2 id="otherTitle" data-i18n="other">Outras câmeras</h2>
+      <div class="camera-links">
+        <a href="https://atacadoconnect.com/camera-da-ponte-da-amizade-ao-vivo" target="_blank" rel="noopener noreferrer">
+          <strong data-i18n="bridge">Vista giratória da ponte</strong><small>Atacado Connect</small><span class="arrow" aria-hidden="true">↗</span>
+        </a>
+        <a href="https://foz.portaldacidade.com/cameras-ao-vivo/ponte-da-amizade-sentido-brasil" target="_blank" rel="noopener noreferrer">
+          <strong>CDE → Foz</strong><small data-i18n="brasil">Sentido Brasil · Portal da Cidade</small><span class="arrow" aria-hidden="true">↗</span>
+        </a>
+        <a href="https://foz.portaldacidade.com/cameras-ao-vivo/ponte-da-amizade-sentido-paraguai" target="_blank" rel="noopener noreferrer">
+          <strong>Foz → CDE</strong><small data-i18n="paraguai">Sentido Paraguai · Portal da Cidade</small><span class="arrow" aria-hidden="true">↗</span>
+        </a>
+      </div>
+      <p class="provider-note" data-i18n="providerNote">Se o Portal da Cidade mostrar “VOLTAMOS EM INSTANTES”, a câmera está temporariamente sem imagem. Consulte a vista da alfândega ou a câmera giratória.</p>
     </section>
   </main>
-
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261208" defer></script>
 </body>
 </html>
